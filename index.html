@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DEADLOCK — The Chain Decides</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&family=Crimson+Pro:ital,wght@0,400;0,500;0,700;1,400;1,500&display=swap');
+
+  :root {
+    --bg: #05050b; --bg2: #0a0a14; --card: #0b0b15; --border: #161628;
+    --border-glow: #2d1b69; --text: #d4d2e0; --text2: #8a88a0; --muted: #3e3c52;
+    --purple: #8b5cf6; --purple-b: #a78bfa; --purple-dim: rgba(139,92,246,0.08);
+    --red: #e53e3e; --amber: #d69e2e; --green: #38b2ac; --rose: #e84393; --cyan: #06b6d4;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);line-height:1.7;overflow-x:hidden}
+  body.game-active{overflow:hidden}
+
+  /* Grain */
+  body::after{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:0;opacity:0.5}
+
+  /* ===== SVG ICON SYSTEM ===== */
+  .ic{display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;vertical-align:-0.1em}
+  .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .feature-icon .ic{font-size:1.2rem}
+  .ec-icon .ic{font-size:1.5rem}
+  .portrait .ic{font-size:1.5rem}
+  .lb-avatar .ic{font-size:1rem}
+
+  /* ===== NAV ===== */
+  .nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:0 2rem;background:rgba(5,5,11,0.8);backdrop-filter:blur(16px);border-bottom:1px solid rgba(22,22,40,0.6)}
+  .nav-inner{max-width:1100px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:56px}
+  .nav-logo{font-weight:900;font-size:1.1rem;letter-spacing:-0.04em;background:linear-gradient(135deg,#fff,var(--purple-b));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  .nav-links{display:flex;gap:0.25rem;align-items:center}
+  .nav-link{padding:0.4rem 0.85rem;font-size:0.78rem;color:var(--text2);text-decoration:none;border-radius:6px;transition:all 0.2s;font-weight:500;cursor:pointer}
+  .nav-link:hover{color:var(--text);background:rgba(255,255,255,0.04)}
+  .nav-play{padding:0.4rem 1.1rem;font-size:0.75rem;font-weight:600;color:#fff;background:var(--purple);border:none;border-radius:100px;cursor:pointer;font-family:'Outfit',sans-serif;transition:all 0.25s;margin-left:0.5rem}
+  .nav-play:hover{background:var(--purple-b);box-shadow:0 0 25px rgba(139,92,246,0.3)}
+
+  /* ===== HERO ===== */
+  .hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem;position:relative;overflow:hidden}
+  .hero-bg{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 70% 50% at 50% 35%,rgba(139,92,246,0.1) 0%,transparent 70%),radial-gradient(ellipse 40% 40% at 25% 75%,rgba(232,67,147,0.05) 0%,transparent 60%)}
+  .rain-container{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:0.1}
+  .rain-line{position:absolute;width:1px;background:linear-gradient(to bottom,transparent,rgba(139,92,246,0.6),transparent);animation:rain-fall linear infinite}
+  @keyframes rain-fall{0%{transform:translateY(-100%)}100%{transform:translateY(100vh)}}
+
+  .hero-content{position:relative;z-index:2}
+  .hero-badge{display:inline-flex;align-items:center;gap:0.6rem;padding:0.4rem 1.1rem;border:1px solid var(--border-glow);border-radius:100px;font-size:0.68rem;font-weight:500;text-transform:uppercase;letter-spacing:0.18em;color:var(--green);background:rgba(56,178,172,0.06);margin-bottom:2.5rem;animation:fadeUp 1s .2s both}
+  .pulse{width:6px;height:6px;background:var(--green);border-radius:50%;box-shadow:0 0 8px var(--green);animation:pulse-dot 2s ease-in-out infinite}
+  @keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.3}}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+  .hero h1{font-size:clamp(4rem,11vw,9rem);font-weight:900;letter-spacing:-0.06em;line-height:0.85;background:linear-gradient(180deg,#fff 10%,#a78bfa 55%,#e84393 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;filter:drop-shadow(0 0 80px rgba(139,92,246,0.3));animation:fadeUp 1s .4s both}
+  .hero-sub{font-family:'Crimson Pro',serif;font-style:italic;font-size:1.25rem;color:var(--text2);margin-top:1.25rem;max-width:460px;animation:fadeUp 1s .6s both}
+  .hero-cta{display:flex;gap:0.75rem;align-items:center;margin-top:2.5rem;animation:fadeUp 1s .8s both;flex-wrap:wrap;justify-content:center}
+
+  .btn-primary{padding:0.85rem 2.2rem;background:var(--purple);border:none;border-radius:100px;color:#fff;font-family:'Outfit',sans-serif;font-size:0.9rem;font-weight:600;cursor:pointer;transition:all 0.3s;position:relative;z-index:5}
+  .btn-primary:hover{background:var(--purple-b);box-shadow:0 0 40px rgba(139,92,246,0.3);transform:translateY(-2px)}
+  .btn-ghost{padding:0.85rem 1.8rem;background:transparent;border:1px solid var(--border);border-radius:100px;color:var(--text2);font-family:'Outfit',sans-serif;font-size:0.88rem;font-weight:500;cursor:pointer;transition:all 0.3s;text-decoration:none;position:relative;z-index:5}
+  .btn-ghost:hover{border-color:var(--border-glow);color:var(--text)}
+
+  .hero-stats{display:flex;gap:2.5rem;margin-top:4rem;animation:fadeUp 1s 1s both;flex-wrap:wrap;justify-content:center}
+  .hero-stat{text-align:center}
+  .hero-stat-val{font-family:'JetBrains Mono',monospace;font-size:1.5rem;font-weight:800;color:var(--purple-b)}
+  .hero-stat-label{font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.12em;margin-top:0.15rem}
+  .scroll-hint{position:absolute;bottom:2rem;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:0.4rem;color:var(--muted);font-size:0.6rem;letter-spacing:0.15em;text-transform:uppercase;animation:float 3s ease-in-out infinite;z-index:2}
+  .scroll-line{width:1px;height:28px;background:linear-gradient(to bottom,var(--purple),transparent)}
+  @keyframes float{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(6px)}}
+
+  /* ===== SECTIONS ===== */
+  .landing-section{max-width:1000px;margin:0 auto;padding:6rem 2rem;position:relative;z-index:2}
+  .section-label{font-family:'JetBrains Mono',monospace;font-size:0.68rem;color:var(--purple);letter-spacing:0.2em;text-transform:uppercase;display:flex;align-items:center;gap:0.75rem}
+  .section-label::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--border-glow),transparent)}
+  .landing-section h2{font-size:2rem;font-weight:800;letter-spacing:-0.03em;margin:0.5rem 0 0.75rem}
+  .landing-section .desc{color:var(--text2);font-size:0.95rem;max-width:520px;margin-bottom:2.5rem}
+  .divider-line{height:1px;max-width:1000px;margin:0 auto;background:linear-gradient(90deg,transparent,var(--border),var(--border-glow),var(--border),transparent);position:relative;z-index:2}
+
+  .steps-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem}
+  .step-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.75rem;position:relative;overflow:hidden;transition:all .3s}
+  .step-card:hover{border-color:var(--border-glow);box-shadow:0 0 40px rgba(139,92,246,.1);transform:translateY(-4px)}
+  .step-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(139,92,246,.4),transparent)}
+  .step-num{font-family:'JetBrains Mono',monospace;font-size:2.5rem;font-weight:800;color:rgba(139,92,246,.12);line-height:1;margin-bottom:0.75rem}
+  .step-card h3{font-size:1.05rem;font-weight:700;margin-bottom:0.5rem}
+  .step-card p{font-size:0.85rem;color:var(--text2);line-height:1.6}
+
+  .features-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+  .feature-item{display:flex;gap:1rem;padding:1.5rem;background:var(--card);border:1px solid var(--border);border-radius:12px;transition:all .3s}
+  .feature-item:hover{border-color:var(--border-glow);box-shadow:0 0 30px rgba(139,92,246,.08)}
+  .feature-icon{width:42px;height:42px;min-width:42px;border-radius:10px;background:var(--purple-dim);border:1px solid var(--border-glow);display:flex;align-items:center;justify-content:center;font-size:1.1rem}
+  .feature-item h3{font-size:0.92rem;font-weight:700;margin-bottom:0.2rem}
+  .feature-item p{font-size:0.8rem;color:var(--text2);line-height:1.6}
+
+  /* Preview mockup */
+  .preview-mockup{background:var(--bg2);border:1px solid var(--border);border-radius:16px;overflow:hidden;box-shadow:0 0 60px rgba(139,92,246,.1),0 30px 80px rgba(0,0,0,.4);max-width:520px;margin:0 auto}
+  .preview-bar{display:flex;align-items:center;gap:7px;padding:0.7rem 1.1rem;border-bottom:1px solid var(--border);background:rgba(0,0,0,.3)}
+  .pdot{width:9px;height:9px;border-radius:50%}.pdot.r{background:var(--red)}.pdot.y{background:var(--amber)}.pdot.g{background:var(--green)}
+  .preview-bar-title{font-family:'JetBrains Mono',monospace;font-size:0.62rem;color:var(--muted);margin-left:0.5rem}
+  .preview-body{padding:2rem;max-width:400px;margin:0 auto}
+  .preview-scene{font-family:'Crimson Pro',serif;font-style:italic;font-size:1rem;color:#b8b6c8;border-left:2px solid var(--purple);padding:0.85rem 1.25rem;background:linear-gradient(90deg,rgba(139,92,246,.04),transparent);border-radius:0 6px 6px 0;margin-bottom:1.25rem;line-height:1.8}
+  .preview-timer{text-align:center;margin-bottom:1rem}
+  .preview-timer-val{font-family:'JetBrains Mono',monospace;font-size:1.75rem;font-weight:800;color:var(--red);text-shadow:0 0 20px rgba(229,62,62,.3)}
+  .preview-timer-label{font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.15em}
+  .preview-choice{display:flex;align-items:center;gap:0.75rem;padding:0.7rem 1rem;background:var(--card);border:1px solid var(--border);border-radius:8px;margin-bottom:0.45rem;font-size:0.82rem;position:relative;overflow:hidden}
+  .preview-choice.hi{border-color:var(--purple);background:rgba(139,92,246,.05)}
+  .preview-key{width:22px;height:22px;min-width:22px;border-radius:5px;background:var(--purple-dim);border:1px solid var(--border-glow);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:0.65rem;font-weight:600;color:var(--purple-b)}
+  .preview-pct{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--muted)}
+  .preview-bf{position:absolute;bottom:0;left:0;height:2px;background:linear-gradient(90deg,var(--purple),var(--rose))}
+
+  /* CTA */
+  .cta-section{text-align:center;padding:6rem 2rem;position:relative;z-index:2}
+  .cta-glow{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:500px;height:500px;background:radial-gradient(circle,rgba(139,92,246,.08) 0%,transparent 65%);pointer-events:none}
+  .cta-section h2{font-size:2.5rem;font-weight:900;letter-spacing:-0.04em;position:relative;z-index:3;margin-bottom:0.75rem}
+  .cta-section p{font-family:'Crimson Pro',serif;font-style:italic;font-size:1.1rem;color:var(--text2);margin-bottom:2rem;position:relative;z-index:3}
+  .cta-section .btn-primary{position:relative;z-index:3;padding:1rem 3rem;font-size:1rem}
+  .landing-footer{text-align:center;padding:2.5rem;border-top:1px solid var(--border);font-size:0.72rem;color:var(--muted);position:relative;z-index:2}
+  .landing-footer strong{color:var(--purple-b)}
+
+  /* ===== TICKER ===== */
+  .ticker-wrap{overflow:hidden;background:rgba(139,92,246,.04);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:0.6rem 0;position:relative;z-index:2}
+  .ticker-track{display:flex;gap:2.5rem;animation:ticker-scroll 30s linear infinite;white-space:nowrap;width:max-content}
+  .ticker-track span{font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--text2);display:inline-flex;align-items:center;gap:0.4rem}
+  .ticker-track .tg{color:var(--green)}.ticker-track .tr{color:var(--red)}.ticker-track .tp{color:var(--purple-b)}.ticker-track .ta{color:var(--amber)}
+  @keyframes ticker-scroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+
+  /* ===== DEMO INTERACTIVE ===== */
+  .demo-active{box-shadow:0 0 60px rgba(139,92,246,.15),0 30px 80px rgba(0,0,0,.4),0 0 0 1px var(--border-glow)}
+  .demo-live-badge{margin-left:auto;display:inline-flex;align-items:center;gap:0.35rem;font-family:'JetBrains Mono',monospace;font-size:0.55rem;color:var(--red);letter-spacing:0.1em;font-weight:700}
+  .demo-choice{cursor:pointer;transition:all .2s}
+  .demo-choice:hover{border-color:var(--purple);background:rgba(139,92,246,.04);transform:translateX(3px)}
+  .demo-choice.demo-selected{border-color:var(--purple)!important;background:rgba(139,92,246,.06)!important;box-shadow:0 0 15px rgba(139,92,246,.1)}
+  .demo-choice.demo-locked{pointer-events:none;opacity:.7}
+  .demo-choice.demo-winner{border-color:var(--green)!important;background:rgba(56,178,172,.06)!important;opacity:1!important}
+  .demo-voter-count{text-align:center;font-family:'JetBrains Mono',monospace;font-size:0.62rem;color:var(--muted);margin-top:0.5rem}
+  .demo-voter-count span{color:var(--purple-b);font-weight:600}
+  .demo-result{text-align:center;margin-top:0.75rem;font-family:'Crimson Pro',serif;font-style:italic;font-size:0.9rem;color:var(--green);opacity:0;transition:opacity .5s;min-height:1.5rem}
+  .demo-result.visible{opacity:1}
+
+  /* ===== LEADERBOARD ===== */
+  .lb-table{max-width:600px}
+  .lb-header,.lb-row{display:grid;grid-template-columns:36px 1fr 80px 64px 60px;align-items:center;padding:0.6rem 0.85rem;font-size:0.78rem;gap:0.5rem}
+  .lb-header{font-family:'JetBrains Mono',monospace;font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.12em;border-bottom:1px solid var(--border)}
+  .lb-row{border-bottom:1px solid rgba(22,22,40,.4);transition:all .2s;border-radius:6px}
+  .lb-row:hover{background:rgba(139,92,246,.03)}
+  .lb-rank{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--muted)}
+  .lb-name{display:flex;align-items:center;gap:0.4rem;font-weight:600}
+  .lb-avatar{font-size:1rem}
+  .lb-xp{font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:var(--purple-b);font-weight:600}
+  .lb-streak{font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:var(--text2)}
+  .lb-wr{font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:var(--text2);text-align:right}
+  .lb-row.gold{background:rgba(214,158,46,.04)}.lb-row.gold .lb-rank{color:var(--amber)}
+  .lb-row.silver{background:rgba(192,192,192,.03)}.lb-row.silver .lb-rank{color:#aaa}
+  .lb-row.bronze{background:rgba(205,127,50,.03)}.lb-row.bronze .lb-rank{color:#cd7f32}
+  .lb-row.you{background:rgba(139,92,246,.05);border:1px dashed var(--border-glow)}
+
+  /* ===== ENDINGS GALLERY ===== */
+  .endings-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0.75rem}
+  .ending-card{padding:1.15rem;background:var(--card);border:1px solid var(--border);border-radius:10px;transition:all .3s;cursor:default}
+  .ending-card:hover{transform:translateY(-3px);box-shadow:0 8px 25px rgba(0,0,0,.3)}
+  .ending-card.eg:hover{border-color:var(--green)}.ending-card.en:hover{border-color:var(--amber)}.ending-card.eb:hover{border-color:var(--red)}
+  .ec-icon{font-size:1.5rem;margin-bottom:0.5rem}
+  .ec-type{font-family:'JetBrains Mono',monospace;font-size:0.55rem;letter-spacing:0.15em;margin-bottom:0.35rem}
+  .ec-type.good{color:var(--green)}.ec-type.neutral{color:var(--amber)}.ec-type.bad{color:var(--red)}
+  .ec-title{font-size:0.82rem;font-weight:700;color:var(--text);margin-bottom:0.6rem;min-height:2.2em}
+  .ec-bar{height:4px;background:rgba(255,255,255,.03);border-radius:2px;overflow:hidden;margin-bottom:0.35rem}
+  .ec-fill{height:100%;background:linear-gradient(90deg,var(--green),var(--cyan));border-radius:2px;transition:width 1s}
+  .ec-fill.n{background:linear-gradient(90deg,var(--amber),#e2b94c)}
+  .ec-fill.b{background:linear-gradient(90deg,var(--red),var(--rose))}
+  .ec-stat{font-family:'JetBrains Mono',monospace;font-size:0.58rem;color:var(--muted)}
+
+  /* ===== FAQ ===== */
+  .faq-list{max-width:600px;display:flex;flex-direction:column;gap:0.5rem}
+  .faq-item{background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden;cursor:pointer;transition:all .2s}
+  .faq-item:hover{border-color:var(--border-glow)}
+  .faq-item.open{border-color:var(--purple)}
+  .faq-q{display:flex;justify-content:space-between;align-items:center;padding:1rem 1.15rem;font-weight:600;font-size:0.88rem}
+  .faq-icon{font-family:'JetBrains Mono',monospace;font-size:1.1rem;color:var(--purple);transition:transform .2s}
+  .faq-item.open .faq-icon{transform:rotate(45deg)}
+  .faq-a{max-height:0;overflow:hidden;transition:max-height .3s ease,padding .3s;padding:0 1.15rem;font-size:0.82rem;color:var(--text2);line-height:1.7}
+  .faq-item.open .faq-a{max-height:200px;padding:0 1.15rem 1rem}
+
+  /* ===== GAME WRAPPER ===== */
+  #game-wrapper{position:fixed;inset:0;z-index:200;background:var(--bg);display:none}
+  #game-wrapper.active{display:block}
+
+  /* Dynamic background */
+  .scene-bg{position:absolute;inset:0;pointer-events:none;transition:opacity 1.5s}
+  .scene-bg .rain-bg{position:absolute;inset:0;overflow:hidden;opacity:0.08}
+  .scene-bg .rain-bg .r{position:absolute;width:1px;background:linear-gradient(to bottom,transparent,rgba(139,92,246,.5),transparent);animation:rain-fall linear infinite}
+  .scene-bg .neon-flicker{position:absolute;top:20%;right:10%;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(232,67,147,.06) 0%,transparent 70%);animation:flicker 4s ease-in-out infinite}
+  .scene-bg .glow-orb{position:absolute;top:40%;left:5%;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(139,92,246,.06) 0%,transparent 65%);animation:drift 8s ease-in-out infinite}
+  @keyframes flicker{0%,100%{opacity:1}30%{opacity:.3}32%{opacity:.8}50%{opacity:.5}70%{opacity:1}72%{opacity:.2}74%{opacity:.9}}
+  @keyframes drift{0%,100%{transform:translate(0,0)}50%{transform:translate(20px,-20px)}}
+
+  /* Cinematic FX */
+  .screen-shake{animation:shake .4s ease-in-out}
+  @keyframes shake{0%,100%{transform:translate(0)}20%{transform:translate(-4px,2px)}40%{transform:translate(4px,-2px)}60%{transform:translate(-2px,4px)}80%{transform:translate(2px,-4px)}}
+  .glitch-overlay{position:fixed;inset:0;pointer-events:none;z-index:300;opacity:0}
+  .glitch-overlay.active{animation:glitch-flash .3s ease-out}
+  @keyframes glitch-flash{0%{opacity:1;background:rgba(139,92,246,.15)}20%{opacity:0;transform:translateX(5px)}40%{opacity:1;background:rgba(232,67,147,.1);transform:translateX(-3px)}60%{opacity:0}100%{opacity:0}}
+  .flash-overlay{position:fixed;inset:0;pointer-events:none;z-index:300;background:#fff;opacity:0;transition:opacity .1s}
+  .flash-overlay.active{opacity:.15;transition:none}
+
+  /* Character portrait */
+  .portrait-area{text-align:center;margin-bottom:1rem;opacity:0;transition:opacity .5s}
+  .portrait-area.visible{opacity:1}
+  .portrait{width:64px;height:64px;border-radius:50%;border:2px solid var(--border-glow);display:inline-flex;align-items:center;justify-content:center;font-size:1.5rem;background:var(--card);box-shadow:0 0 20px rgba(139,92,246,.15)}
+  .portrait-name{font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--purple-b);margin-top:0.4rem;letter-spacing:0.1em}
+
+  /* Game layout with chat */
+  .game-layout{width:100%;height:100vh;position:relative}
+  .game-main{width:100%;display:flex;flex-direction:column;align-items:center;overflow-y:auto;height:100%}
+  .game-container{width:100%;max-width:520px;display:flex;flex-direction:column;min-height:100vh;padding:1.5rem;position:relative;z-index:5}
+  .top-bar{display:flex;justify-content:space-between;align-items:center;padding:0.75rem 0;border-bottom:1px solid var(--border);margin-bottom:1rem;flex-shrink:0}
+  .chapter-label{font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--purple);letter-spacing:0.15em;text-transform:uppercase;font-weight:500}
+  .voters-live{font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--muted);display:flex;align-items:center;gap:0.4rem}
+  .live-dot{width:5px;height:5px;background:var(--red);border-radius:50%;box-shadow:0 0 6px var(--red);animation:pulse-dot 1.5s ease-in-out infinite}
+
+  /* XP Bar */
+  .xp-bar-container{display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0;border-bottom:1px solid var(--border);margin-bottom:0.5rem}
+  .xp-level{font-family:'JetBrains Mono',monospace;font-size:0.62rem;color:var(--amber);font-weight:600;min-width:42px}
+  .xp-track{flex:1;height:4px;background:rgba(255,255,255,.03);border-radius:2px;overflow:hidden}
+  .xp-fill{height:100%;background:linear-gradient(90deg,var(--amber),var(--green));border-radius:2px;transition:width .5s;width:0}
+  .xp-val{font-family:'JetBrains Mono',monospace;font-size:0.58rem;color:var(--muted);min-width:50px;text-align:right}
+  .xp-popup{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'JetBrains Mono',monospace;font-size:1.2rem;font-weight:800;color:var(--amber);pointer-events:none;z-index:400;opacity:0}
+  .xp-popup.show{animation:xpPop 1.2s ease-out forwards}
+  @keyframes xpPop{0%{opacity:0;transform:translate(-50%,-50%) scale(0.5)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.2)}40%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1;transform:translate(-50%,-70%)}100%{opacity:0;transform:translate(-50%,-90%)}}
+
+  /* Scene area */
+  .scene-area{flex:1;display:flex;flex-direction:column;justify-content:center;gap:1rem}
+  .scene-text{font-family:'Crimson Pro',serif;font-size:1.1rem;line-height:2;color:#c0bed0;border-left:2px solid var(--purple);padding:1rem 1.5rem;background:linear-gradient(90deg,rgba(139,92,246,.04),transparent);border-radius:0 8px 8px 0;min-height:60px;cursor:pointer}
+  .scene-text .cursor{display:inline-block;width:2px;height:1.1em;background:var(--purple-b);margin-left:2px;vertical-align:text-bottom;animation:blink .8s step-end infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+  .timer-section{text-align:center;padding:0.5rem 0;opacity:0;transition:opacity .5s}
+  .timer-section.visible{opacity:1}
+  .timer-value{font-family:'JetBrains Mono',monospace;font-size:1.8rem;font-weight:800;color:var(--text);letter-spacing:0.05em;transition:color .3s}
+  .timer-value.urgent{color:var(--red);text-shadow:0 0 25px rgba(229,62,62,.4)}
+  .timer-label{font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.18em;margin-top:0.1rem}
+  .timer-bar{height:3px;background:rgba(255,255,255,.03);border-radius:2px;margin-top:0.4rem;overflow:hidden}
+  .timer-fill{height:100%;background:linear-gradient(90deg,var(--purple),var(--rose));border-radius:2px;transition:width .3s linear,background .3s}
+  .timer-fill.urgent{background:linear-gradient(90deg,var(--red),var(--amber));box-shadow:0 0 8px rgba(229,62,62,.3)}
+
+  .choices-area{display:flex;flex-direction:column;gap:0.5rem;padding-bottom:1rem;opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s}
+  .choices-area.visible{opacity:1;transform:translateY(0)}
+
+  .choice-btn{display:flex;align-items:center;gap:0.75rem;padding:0.8rem 1rem;background:var(--card);border:1px solid var(--border);border-radius:10px;cursor:pointer;transition:all .25s;position:relative;overflow:hidden;text-align:left;color:var(--text);font-family:'Outfit',sans-serif;font-size:0.85rem}
+  .choice-btn:hover{border-color:var(--border-glow);transform:translateX(4px)}
+  .choice-btn.selected{border-color:var(--purple);background:rgba(139,92,246,.06);box-shadow:0 0 20px rgba(139,92,246,.1)}
+  .choice-btn.locked{pointer-events:none}
+  .choice-btn.winner{border-color:var(--green);background:rgba(56,178,172,.06);box-shadow:0 0 20px rgba(56,178,172,.15)}
+  .choice-btn.loser{opacity:.35}
+  .choice-btn.rare{border-color:var(--amber);background:rgba(214,158,46,.05);box-shadow:0 0 20px rgba(214,158,46,.1)}
+  .choice-btn.rare::after{content:'RARE';position:absolute;top:0.35rem;right:0.5rem;font-family:'JetBrains Mono',monospace;font-size:0.5rem;color:var(--amber);letter-spacing:0.15em;font-weight:700}
+  .choice-btn.rare .choice-key{background:rgba(214,158,46,.15);border-color:var(--amber);color:var(--amber)}
+  .choice-key{width:24px;height:24px;min-width:24px;border-radius:6px;background:var(--purple-dim);border:1px solid var(--border-glow);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:0.68rem;font-weight:600;color:var(--purple-b);transition:all .25s}
+  .choice-btn.selected .choice-key{background:rgba(139,92,246,.2);border-color:var(--purple)}
+  .choice-btn.winner .choice-key{background:rgba(56,178,172,.2);border-color:var(--green);color:var(--green)}
+  .choice-label{flex:1}
+  .choice-pct{font-family:'JetBrains Mono',monospace;font-size:0.68rem;color:var(--muted);font-weight:500;min-width:32px;text-align:right;opacity:0;transition:opacity .3s}
+  .choice-pct.visible{opacity:1}
+  .choice-bar-fill{position:absolute;bottom:0;left:0;height:2px;background:linear-gradient(90deg,var(--purple),var(--rose));width:0;transition:width .6s}
+  .choice-btn.winner .choice-bar-fill{background:var(--green)}
+  .choice-btn.rare .choice-bar-fill{background:linear-gradient(90deg,var(--amber),var(--rose))}
+  .voter-count{text-align:center;font-family:'JetBrains Mono',monospace;font-size:0.68rem;color:var(--muted);padding-top:0.15rem}
+  .voter-count span{color:var(--purple-b);font-weight:600}
+
+  /* ===== CHAT SIDEBAR ===== */
+  .chat-sidebar{position:fixed;bottom:1rem;right:1rem;width:240px;max-height:320px;border-radius:12px;border:1px solid var(--border);display:flex;flex-direction:column;background:rgba(10,10,20,0.92);backdrop-filter:blur(12px);flex-shrink:0;z-index:210;box-shadow:0 8px 30px rgba(0,0,0,.5);overflow:hidden;transition:opacity .3s,transform .3s;opacity:1;transform:translateY(0)}
+  .chat-sidebar.collapsed{opacity:0;transform:translateY(10px);pointer-events:none;max-height:0;border:none}
+  .chat-header{padding:0.5rem 0.75rem;border-bottom:1px solid var(--border);font-size:0.62rem;font-weight:600;display:flex;align-items:center;gap:0.4rem;color:var(--text2);cursor:pointer}
+  .chat-header .live-dot{width:4px;height:4px}
+  .chat-header .chat-close{margin-left:auto;font-size:0.7rem;color:var(--muted);cursor:pointer;padding:0 0.2rem}
+  .chat-messages{flex:1;overflow-y:auto;padding:0.5rem;display:flex;flex-direction:column;gap:0.25rem;scrollbar-width:thin;scrollbar-color:var(--border) transparent;max-height:200px}
+  .chat-msg{font-size:0.65rem;line-height:1.4;padding:0.25rem 0.45rem;border-radius:5px;background:rgba(255,255,255,.02)}
+  .chat-msg .name{font-weight:600;margin-right:0.25rem}
+  .chat-msg .name.purple{color:var(--purple-b)}.chat-msg .name.green{color:var(--green)}.chat-msg .name.rose{color:var(--rose)}.chat-msg .name.cyan{color:var(--cyan)}.chat-msg .name.amber{color:var(--amber)}
+  .chat-msg .msg-text{color:var(--text2)}
+  .chat-input-area{padding:0.4rem;border-top:1px solid var(--border);display:flex;gap:0.3rem}
+  .chat-input{flex:1;background:var(--card);border:1px solid var(--border);border-radius:5px;padding:0.35rem 0.5rem;color:var(--text);font-family:'Outfit',sans-serif;font-size:0.65rem;outline:none;transition:border-color .2s}
+  .chat-input:focus{border-color:var(--border-glow)}
+  .chat-input::placeholder{color:var(--muted)}
+  .chat-send{background:var(--purple);border:none;border-radius:5px;padding:0.35rem 0.55rem;color:#fff;font-size:0.6rem;cursor:pointer;font-family:'Outfit',sans-serif;font-weight:600;transition:background .2s}
+  .chat-send:hover{background:var(--purple-b)}
+  .chat-toggle{position:fixed;bottom:1rem;right:1rem;z-index:210;width:38px;height:38px;border-radius:50%;background:var(--purple);border:none;color:#fff;font-size:0.9rem;cursor:pointer;box-shadow:0 0 20px rgba(139,92,246,.3);display:none;align-items:center;justify-content:center}
+
+  /* Result overlay */
+  .result-overlay{position:absolute;inset:0;z-index:50;background:rgba(5,5,11,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0;pointer-events:none;transition:opacity .6s;padding:2rem}
+  .result-overlay.active{opacity:1;pointer-events:all}
+  .result-label{font-family:'JetBrains Mono',monospace;font-size:0.65rem;text-transform:uppercase;letter-spacing:0.2em;color:var(--muted);margin-bottom:0.75rem}
+  .result-text{font-family:'Crimson Pro',serif;font-style:italic;font-size:1.3rem;color:var(--text);max-width:400px;line-height:1.6;margin-bottom:0.75rem}
+  .result-pct{font-family:'JetBrains Mono',monospace;font-size:2.5rem;font-weight:900;background:linear-gradient(135deg,var(--purple-b),var(--rose));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:1.5rem}
+  .result-consequence{font-size:0.85rem;color:var(--text2);max-width:380px;line-height:1.7;margin-bottom:2rem}
+  .game-btn{padding:0.7rem 1.8rem;background:transparent;border:1px solid var(--border-glow);border-radius:100px;color:var(--purple-b);font-family:'JetBrains Mono',monospace;font-size:0.7rem;font-weight:500;letter-spacing:0.18em;text-transform:uppercase;cursor:pointer;transition:all .3s;position:relative;z-index:5}
+  .game-btn:hover{background:rgba(139,92,246,.08);border-color:var(--purple);box-shadow:0 0 25px rgba(139,92,246,.2)}
+
+  /* ===== ENDING + STATS ===== */
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;opacity:0;pointer-events:none;transition:opacity .8s;overflow-y:auto}
+  .screen.active{opacity:1;pointer-events:all}
+  .ending-type{font-family:'JetBrains Mono',monospace;font-size:0.68rem;text-transform:uppercase;letter-spacing:0.2em;margin-bottom:1rem}
+  .ending-type.good{color:var(--green)}.ending-type.bad{color:var(--red)}.ending-type.neutral{color:var(--amber)}
+  .ending-title{font-size:clamp(2rem,6vw,3.5rem);font-weight:900;letter-spacing:-0.04em;margin-bottom:1.25rem;text-align:center}
+  .ending-desc{font-family:'Crimson Pro',serif;font-style:italic;font-size:1rem;color:var(--text2);max-width:420px;line-height:1.8;margin-bottom:2rem;text-align:center}
+
+  /* Post-game stats */
+  .postgame{width:100%;max-width:500px;margin:0 auto}
+  .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0.5rem;margin-bottom:1.5rem}
+  .stat-box{text-align:center;padding:0.85rem 0.5rem;background:var(--card);border:1px solid var(--border);border-radius:8px}
+  .stat-box .sv{font-family:'JetBrains Mono',monospace;font-size:1.2rem;font-weight:800;color:var(--purple-b)}
+  .stat-box .sl{font-size:0.55rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-top:0.15rem}
+
+  /* Vote history */
+  .vote-history{margin-bottom:1.5rem}
+  .vote-history h3{font-size:0.7rem;text-transform:uppercase;letter-spacing:0.15em;color:var(--purple);font-family:'JetBrains Mono',monospace;margin-bottom:0.6rem}
+  .vh-item{display:flex;align-items:center;gap:0.6rem;padding:0.45rem 0.65rem;background:var(--card);border:1px solid var(--border);border-radius:6px;margin-bottom:0.35rem;font-size:0.72rem}
+  .vh-ch{font-family:'JetBrains Mono',monospace;font-size:0.6rem;color:var(--purple);min-width:50px;font-weight:600}
+  .vh-choice{flex:1;color:var(--text2)}
+  .vh-badge{font-family:'JetBrains Mono',monospace;font-size:0.55rem;padding:0.1rem 0.4rem;border-radius:100px;font-weight:600}
+  .vh-badge.won{color:var(--green);background:rgba(56,178,172,.1);border:1px solid rgba(56,178,172,.2)}
+  .vh-badge.lost{color:var(--red);background:rgba(229,62,62,.1);border:1px solid rgba(229,62,62,.2)}
+
+  /* Story map mini */
+  .story-map-mini{margin-bottom:1.5rem}
+  .story-map-mini h3{font-size:0.7rem;text-transform:uppercase;letter-spacing:0.15em;color:var(--purple);font-family:'JetBrains Mono',monospace;margin-bottom:0.6rem}
+  .map-path{display:flex;align-items:center;gap:0;flex-wrap:wrap}
+  .map-node{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:0.55rem;font-weight:700;border:2px solid var(--border-glow);background:var(--card);color:var(--purple-b);position:relative}
+  .map-node.visited{background:rgba(139,92,246,.15);border-color:var(--purple)}
+  .map-node.ending{background:rgba(56,178,172,.15);border-color:var(--green);color:var(--green)}
+  .map-node.ending.bad{background:rgba(229,62,62,.15);border-color:var(--red);color:var(--red)}
+  .map-node.ending.neutral{background:rgba(214,158,46,.15);border-color:var(--amber);color:var(--amber)}
+  .map-edge{width:20px;height:2px;background:var(--border-glow)}
+  .map-edge.visited{background:var(--purple)}
+
+  .end-buttons{display:flex;gap:0.75rem;flex-wrap:wrap;justify-content:center;margin-top:0.5rem}
+
+  /* Sound toggle */
+  .sound-toggle{position:fixed;bottom:1rem;left:1rem;z-index:210;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--border);color:var(--text2);font-size:0.9rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s}
+  .sound-toggle:hover{border-color:var(--border-glow);color:var(--text)}
+
+  /* Fade */
+  .fade-overlay{position:fixed;inset:0;background:var(--bg);z-index:500;opacity:0;pointer-events:none;transition:opacity .6s}
+  .fade-overlay.active{opacity:1;pointer-events:all}
+
+  /* ===== RESPONSIVE ===== */
+  @media(max-width:900px){.chat-sidebar{width:200px;max-height:280px}}
+  @media(max-width:768px){.steps-grid{grid-template-columns:1fr}.features-grid{grid-template-columns:1fr}.nav-links .nav-link{display:none}}
+  @media(max-width:520px){.game-container{padding:1rem}.scene-text{font-size:0.95rem;padding:0.85rem 1.15rem}.stats-grid{grid-template-columns:repeat(2,1fr)}.hero-stats{flex-direction:column;gap:1rem}.hero-cta{flex-direction:column}}
+</style>
+</head>
+<body>
+
+<div class="fade-overlay" id="fade"></div>
+<div class="glitch-overlay" id="glitch"></div>
+<div class="flash-overlay" id="flash"></div>
+<div class="xp-popup" id="xp-popup"></div>
+
+<!-- ===== LANDING ===== -->
+<div id="landing">
+  <nav class="nav"><div class="nav-inner"><div class="nav-logo">DEADLOCK</div><div class="nav-links"><a class="nav-link" onclick="smoothScroll('#how')">How It Works</a><a class="nav-link" onclick="smoothScroll('#preview')">Try It</a><a class="nav-link" onclick="smoothScroll('#leaderboard')">Leaderboard</a><a class="nav-link" onclick="smoothScroll('#faq')">FAQ</a><button class="nav-play" onclick="launchGame()">Play Now</button></div></div></nav>
+
+  <section class="hero">
+    <div class="hero-bg"></div><div class="rain-container" id="rain"></div>
+    <div class="hero-content">
+      <div class="hero-badge"><span class="pulse"></span> Live — Season 1 Active</div>
+      <h1>DEADLOCK</h1>
+      <p class="hero-sub">A crypto noir thriller where the blockchain community votes to decide the story.</p>
+      <div class="hero-cta"><button class="btn-primary" onclick="launchGame()">Play Now — Free</button><a class="btn-ghost" onclick="smoothScroll('#how')">How It Works</a></div>
+      <div class="hero-stats">
+        <div class="hero-stat"><div class="hero-stat-val" id="counter-voters">12,847</div><div class="hero-stat-label">Active Voters</div></div>
+        <div class="hero-stat"><div class="hero-stat-val">30+</div><div class="hero-stat-label">Scenes</div></div>
+        <div class="hero-stat"><div class="hero-stat-val">7</div><div class="hero-stat-label">Endings</div></div>
+      </div>
+    </div>
+    <div class="scroll-hint"><span>Scroll</span><div class="scroll-line"></div></div>
+  </section>
+
+  <div class="divider-line"></div>
+  <section class="landing-section" id="how">
+    <div class="section-label">How It Works</div><h2>Three steps. One chain.</h2><p class="desc">Every scene is an on-chain crossroads. The community votes. The majority wins. No rugs.</p>
+    <div class="steps-grid">
+      <div class="step-card"><div class="step-num">01</div><h3>Read the Scene</h3><p>A crypto noir story unfolds — shadowy DEXs, rug-pulled founders, and billion-dollar conspiracies.</p></div>
+      <div class="step-card"><div class="step-num">02</div><h3>Vote Before the Block Closes</h3><p>A countdown ticks. Cast your vote. Watch live percentages shift as the community decides.</p></div>
+      <div class="step-card"><div class="step-num">03</div><h3>Live With the Consensus</h3><p>Timer hits zero. Majority wins. The story forks. Your vote mattered — but the chain had final say.</p></div>
+    </div>
+  </section>
+
+  <div class="divider-line"></div>
+  <section class="landing-section" id="features">
+    <div class="section-label">Features</div><h2>Built for degens.</h2><p class="desc">Every mechanic is designed for the fast-paced, high-stakes crypto crowd.</p>
+    <div class="features-grid">
+      <div class="feature-item"><div class="feature-icon"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3L2 6"/><path d="M22 6l-3-3"/><path d="M12 5V3"/><path d="M10 3h4"/></svg></span></div><div><h3>Block Timer</h3><p>No time to overthink. Vote fast or the chain decides without you.</p></div></div>
+      <div class="feature-item"><div class="feature-icon"><span class="ic"><svg viewBox="0 0 24 24"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg></span></div><div><h3>Live Votes</h3><p>Watch percentages shift in real-time as thousands vote simultaneously.</p></div></div>
+      <div class="feature-item"><div class="feature-icon"><span class="ic"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></span></div><div><h3>Live Chat</h3><p>Debate choices in real-time with other voters before the block closes.</p></div></div>
+      <div class="feature-item"><div class="feature-icon"><span class="ic"><svg viewBox="0 0 24 24"><path d="M6 9H4a2 2 0 01-2-2V5a2 2 0 012-2h2"/><path d="M18 9h2a2 2 0 002-2V5a2 2 0 00-2-2h-2"/><path d="M4 22h16"/><path d="M10 22V8a6 6 0 016 0v14"/><path d="M8 3h8"/></svg></span></div><div><h3>XP & Leaderboard</h3><p>Earn XP for voting. Build reputation. Climb the seasonal leaderboard.</p></div></div>
+      <div class="feature-item"><div class="feature-icon"><span class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none"/><circle cx="16" cy="8" r="1.5" fill="currentColor" stroke="none"/><circle cx="8" cy="16" r="1.5" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></span></div><div><h3>Rare Choices</h3><p>Hidden options that only appear when specific vote conditions are met.</p></div></div>
+      <div class="feature-item"><div class="feature-icon"><span class="ic"><svg viewBox="0 0 24 24"><path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z"/><path d="M8 2v16"/><path d="M16 6v16"/></svg></span></div><div><h3>Story Map</h3><p>Visual branching tree tracks your path through the narrative.</p></div></div>
+    </div>
+  </section>
+
+  <!-- TICKER -->
+  <div class="ticker-wrap"><div class="ticker-track" id="ticker-track"></div></div>
+
+  <div class="divider-line"></div>
+
+  <!-- INTERACTIVE DEMO -->
+  <section class="landing-section" id="preview">
+    <div class="section-label">Try It Now</div><h2>Vote on a live scene.</h2><p class="desc">This is real. Click a choice. Watch the crowd react.</p>
+    <div class="preview-mockup demo-active">
+      <div class="preview-bar"><span class="pdot r"></span><span class="pdot y"></span><span class="pdot g"></span><span class="preview-bar-title">deadlock — block #2847</span><span class="demo-live-badge"><span class="pulse"></span>LIVE</span></div>
+      <div class="preview-body">
+        <div class="preview-scene">The Discord goes silent. SatoshiWraith just posted the contract address — $PHANTOM is live. But the liquidity pool looks wrong. Way too thin. Your wallet is connected. 50 SOL ready.</div>
+        <div class="preview-timer"><div class="preview-timer-val" id="demo-timer">0:30</div><div class="preview-timer-label">Block Closing</div><div class="timer-bar"><div class="timer-fill" id="demo-timer-fill" style="width:100%"></div></div></div>
+        <div class="preview-choice demo-choice" onclick="demoVote(0)"><div class="preview-key">A</div><span>Ape in — full send</span><span class="preview-pct" id="demo-pct-0">—</span><div class="preview-bf" id="demo-bar-0" style="width:0"></div></div>
+        <div class="preview-choice demo-choice" onclick="demoVote(1)"><div class="preview-key">B</div><span>Check the contract first</span><span class="preview-pct" id="demo-pct-1">—</span><div class="preview-bf" id="demo-bar-1" style="width:0"></div></div>
+        <div class="preview-choice demo-choice" onclick="demoVote(2)"><div class="preview-key">C</div><span>Warn the group — it's a trap</span><span class="preview-pct" id="demo-pct-2">—</span><div class="preview-bf" id="demo-bar-2" style="width:0"></div></div>
+        <div class="demo-voter-count"><span id="demo-voters">0</span> voters this block</div>
+        <div class="demo-result" id="demo-result"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider-line"></div>
+
+  <!-- LEADERBOARD -->
+  <section class="landing-section" id="leaderboard">
+    <div class="section-label">Leaderboard</div><h2>Season 1 — Top Voters</h2><p class="desc">The most active degens. Earn XP by voting. Win streaks multiply rewards.</p>
+    <div class="lb-table">
+      <div class="lb-header"><span class="lb-rank">#</span><span class="lb-name">Voter</span><span class="lb-xp">XP</span><span class="lb-streak">Streak</span><span class="lb-wr">Win %</span></div>
+      <div class="lb-row gold"><span class="lb-rank">1</span><span class="lb-name"><span class="lb-avatar"><span class="ic" style="color:var(--amber)"><svg viewBox="0 0 24 24"><path d="M2 4l3 12h14l3-12-6 7-4-9-4 9-6-7z" fill="currentColor" stroke="none"/><rect x="4" y="18" width="16" height="2" rx="1" fill="currentColor" stroke="none"/></svg></span></span>CryptoKing_99</span><span class="lb-xp">24,580</span><span class="lb-streak"><span class="ic" style="color:var(--amber)"><svg viewBox="0 0 24 24"><path d="M12 2c-2 4-6 6-6 12a6 6 0 0012 0c0-2-1-3-2-4-1 2-3 2-3 0 0-3 2-5 2-8z" fill="currentColor" stroke="none"/></svg></span> 14</span><span class="lb-wr">78%</span></div>
+      <div class="lb-row silver"><span class="lb-rank">2</span><span class="lb-name"><span class="lb-avatar"><span class="ic" style="color:var(--cyan)"><svg viewBox="0 0 24 24"><path d="M2 10l10 12L22 10"/><path d="M2 10l4-6h12l4 6"/><path d="M12 22V4"/><path d="M6 4l6 6 6-6"/></svg></span></span>DiamondHands</span><span class="lb-xp">21,340</span><span class="lb-streak"><span class="ic" style="color:var(--amber)"><svg viewBox="0 0 24 24"><path d="M12 2c-2 4-6 6-6 12a6 6 0 0012 0c0-2-1-3-2-4-1 2-3 2-3 0 0-3 2-5 2-8z" fill="currentColor" stroke="none"/></svg></span> 11</span><span class="lb-wr">72%</span></div>
+      <div class="lb-row bronze"><span class="lb-rank">3</span><span class="lb-name"><span class="lb-avatar"><span class="ic" style="color:var(--amber)"><svg viewBox="0 0 24 24"><path d="M12 22c-4 0-8-3-8-8 0-3 2-6 4-8l2 3h4l2-3c2 2 4 5 4 8 0 5-4 8-8 8z"/><circle cx="9" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="14" r="1" fill="currentColor" stroke="none"/><path d="M10 17.5c.8.8 3.2.8 4 0"/></svg></span></span>AlphaLeaker</span><span class="lb-xp">18,920</span><span class="lb-streak"><span class="ic" style="color:var(--amber)"><svg viewBox="0 0 24 24"><path d="M12 2c-2 4-6 6-6 12a6 6 0 0012 0c0-2-1-3-2-4-1 2-3 2-3 0 0-3 2-5 2-8z" fill="currentColor" stroke="none"/></svg></span> 8</span><span class="lb-wr">69%</span></div>
+      <div class="lb-row"><span class="lb-rank">4</span><span class="lb-name"><span class="lb-avatar"><span class="ic" style="color:var(--green)"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span></span>MEVbot_42</span><span class="lb-xp">15,100</span><span class="lb-streak">5</span><span class="lb-wr">65%</span></div>
+      <div class="lb-row"><span class="lb-rank">5</span><span class="lb-name"><span class="lb-avatar"><span class="ic" style="color:var(--green)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="9" ry="7"/><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><circle cx="8" cy="7.5" r="1.5" fill="currentColor" stroke="none"/><circle cx="16" cy="7.5" r="1.5" fill="currentColor" stroke="none"/><path d="M9 16c1.2 1.5 4.8 1.5 6 0"/></svg></span></span>PepeMaxi</span><span class="lb-xp">12,880</span><span class="lb-streak">3</span><span class="lb-wr">61%</span></div>
+      <div class="lb-row you"><span class="lb-rank">—</span><span class="lb-name"><span class="lb-avatar"><span class="ic" style="color:var(--purple-b)"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21v-2a7 7 0 00-7-7h-2a7 7 0 00-7 7v2"/></svg></span></span>You</span><span class="lb-xp">0</span><span class="lb-streak">0</span><span class="lb-wr">—</span></div>
+    </div>
+  </section>
+
+  <div class="divider-line"></div>
+
+  <!-- ENDINGS GALLERY -->
+  <section class="landing-section" id="endings">
+    <div class="section-label">Endings</div><h2>7 fates await.</h2><p class="desc">Which one will the community choose?</p>
+    <div class="endings-grid">
+      <div class="ending-card eg"><div class="ec-icon"><span class="ic" style="color:var(--amber)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg></span></div><div class="ec-type good">GOOD</div><div class="ec-title">The Block Heard Round the World</div><div class="ec-bar"><div class="ec-fill" style="width:34%"></div></div><div class="ec-stat">34% of players</div></div>
+      <div class="ending-card eg"><div class="ec-icon"><span class="ic" style="color:var(--green)"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M4 7h16"/><path d="M4 7l-2 8h6L4 7z"/><path d="M20 7l-2 8h6l-4-8z"/></svg></span></div><div class="ec-type good">GOOD</div><div class="ec-title">Compliance Arc</div><div class="ec-bar"><div class="ec-fill" style="width:12%"></div></div><div class="ec-stat">12% of players</div></div>
+      <div class="ending-card eg"><div class="ec-icon"><span class="ic" style="color:var(--green)"><svg viewBox="0 0 24 24"><path d="M2 14l6-6 4 4 6-6"/><path d="M15 6h5v5"/></svg></span></div><div class="ec-type good">GOOD</div><div class="ec-title">Consensus</div><div class="ec-bar"><div class="ec-fill" style="width:18%"></div></div><div class="ec-stat">18% of players</div></div>
+      <div class="ending-card en"><div class="ec-icon"><span class="ic" style="color:var(--text2)"><svg viewBox="0 0 24 24"><path d="M4 14h16M4 10h16M6 18h12M8 6h8"/></svg></span></div><div class="ec-type neutral">NEUTRAL</div><div class="ec-title">The Unnamed Source</div><div class="ec-bar"><div class="ec-fill n" style="width:9%"></div></div><div class="ec-stat">9% of players</div></div>
+      <div class="ending-card en"><div class="ec-icon"><span class="ic" style="color:var(--text2)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 15s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/><path d="M3 3l18 18"/></svg></span></div><div class="ec-type neutral">NEUTRAL</div><div class="ec-title">Trust No One</div><div class="ec-bar"><div class="ec-fill n" style="width:7%"></div></div><div class="ec-stat">7% of players</div></div>
+      <div class="ending-card eb"><div class="ec-icon"><span class="ic" style="color:var(--red)"><svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></span></div><div class="ec-type bad">BAD</div><div class="ec-title">Exit Liquidity</div><div class="ec-bar"><div class="ec-fill b" style="width:15%"></div></div><div class="ec-stat">15% of players</div></div>
+      <div class="ending-card eb"><div class="ec-icon"><span class="ic" style="color:var(--red)"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span></div><div class="ec-type bad">BAD</div><div class="ec-title">Paper Hands</div><div class="ec-bar"><div class="ec-fill b" style="width:5%"></div></div><div class="ec-stat">5% of players</div></div>
+    </div>
+  </section>
+
+  <div class="divider-line"></div>
+
+  <!-- FAQ -->
+  <section class="landing-section" id="faq">
+    <div class="section-label">FAQ</div><h2>Questions?</h2>
+    <div class="faq-list">
+      <div class="faq-item" onclick="toggleFaq(this)"><div class="faq-q"><span>Is this actually on-chain?</span><span class="faq-icon">+</span></div><div class="faq-a">Not yet — this is a playable demo. The full version will record votes on Solana with verifiable consensus. The crowd is simulated to give you the real experience.</div></div>
+      <div class="faq-item" onclick="toggleFaq(this)"><div class="faq-q"><span>How do rare choices work?</span><span class="faq-icon">+</span></div><div class="faq-a">Certain scenes have hidden options that only appear when specific past vote conditions are met. They glow gold with a RARE badge. Finding them all unlocks secret endings.</div></div>
+      <div class="faq-item" onclick="toggleFaq(this)"><div class="faq-q"><span>What if I don't vote in time?</span><span class="faq-icon">+</span></div><div class="faq-a">The crowd decides without you. The majority still wins. You earn zero XP for that scene. Don't AFK.</div></div>
+      <div class="faq-item" onclick="toggleFaq(this)"><div class="faq-q"><span>Can the community change the ending?</span><span class="faq-icon">+</span></div><div class="faq-a">Absolutely. 7 endings — 3 good, 2 neutral, 2 bad. The path depends entirely on collective votes. No two playthroughs are the same.</div></div>
+      <div class="faq-item" onclick="toggleFaq(this)"><div class="faq-q"><span>Is there a token?</span><span class="faq-icon">+</span></div><div class="faq-a">No token. No mint. No rugs. Just gameplay. DYOR always.</div></div>
+    </div>
+  </section>
+
+  <div class="divider-line"></div>
+  <section class="cta-section"><div class="cta-glow"></div><h2>Ready to face the chain?</h2><p>The block timer is already running.</p><button class="btn-primary" onclick="launchGame()">Enter the Protocol</button></section>
+  <footer class="landing-footer"><strong>DEADLOCK</strong> · The chain decides. No one exits clean. · Season 1</footer>
+</div>
+
+<!-- ===== GAME ===== -->
+<div id="game-wrapper">
+  <div class="scene-bg" id="scene-bg">
+    <div class="rain-bg" id="game-rain"></div>
+    <div class="neon-flicker"></div>
+    <div class="glow-orb"></div>
+  </div>
+
+  <div class="game-layout">
+    <div class="game-main">
+      <div class="screen active" id="game-screen">
+        <div class="game-container">
+          <div class="top-bar">
+            <div class="chapter-label" id="chapter-label">Block 1</div>
+            <div class="voters-live"><div class="live-dot"></div><span id="voter-display">0</span></div>
+          </div>
+          <div class="xp-bar-container">
+            <div class="xp-level" id="xp-level">LV 1</div>
+            <div class="xp-track"><div class="xp-fill" id="xp-fill"></div></div>
+            <div class="xp-val" id="xp-val">0 / 100 XP</div>
+          </div>
+          <div class="scene-area">
+            <div class="portrait-area" id="portrait-area"><div class="portrait" id="portrait-icon"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21v-2a7 7 0 00-7-7h-2a7 7 0 00-7 7v2"/></svg></span></div><div class="portrait-name" id="portrait-name">UNKNOWN</div></div>
+            <div class="scene-text" id="scene-text"></div>
+            <div class="timer-section" id="timer-section"><div class="timer-value" id="timer-value">0:20</div><div class="timer-label">Block Closing</div><div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div></div>
+            <div class="choices-area" id="choices-area"></div>
+            <div class="voter-count" id="voter-count"></div>
+          </div>
+        </div>
+      </div>
+      <div class="result-overlay" id="result-overlay">
+        <div class="result-label">The Chain Has Decided</div>
+        <div class="result-text" id="result-text"></div>
+        <div class="result-pct" id="result-pct"></div>
+        <div class="result-consequence" id="result-consequence"></div>
+        <button class="game-btn" id="continue-btn">Continue</button>
+      </div>
+      <div class="screen" id="ending-screen">
+        <div class="ending-type" id="ending-type"></div>
+        <h2 class="ending-title" id="ending-title"></h2>
+        <p class="ending-desc" id="ending-desc"></p>
+        <div class="postgame">
+          <div class="stats-grid" id="stats-grid"></div>
+          <div class="vote-history" id="vote-history"></div>
+          <div class="story-map-mini" id="story-map"></div>
+        </div>
+        <div class="end-buttons"><button class="game-btn" onclick="backToLanding()">Menu</button><button class="game-btn" onclick="restartGame()">Play Again</button></div>
+      </div>
+    </div>
+
+    <!-- Chat sidebar -->
+    <div class="chat-sidebar" id="chat-sidebar">
+      <div class="chat-header" onclick="toggleChat()"><div class="live-dot"></div> Live Chat <span class="chat-close"><span class="ic" style="font-size:0.6rem"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></span></div>
+      <div class="chat-messages" id="chat-messages"></div>
+      <div class="chat-input-area">
+        <input class="chat-input" id="chat-input" placeholder="Type..." maxlength="120">
+        <button class="chat-send" onclick="sendChat()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="chat-toggle" id="chat-toggle" onclick="toggleChat()"><span class="ic"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></span></button>
+</div>
+
+<button class="sound-toggle" id="sound-toggle" onclick="toggleSound()" title="Toggle sound"><span class='ic'><svg viewBox='0 0 24 24'><path d='M11 5L6 9H2v6h4l5 4V5z'/><line x1='23' y1='9' x2='17' y2='15'/><line x1='17' y1='9' x2='23' y2='15'/></svg></span></button>
+
+<script>
+// ===========================
+// UTILITIES
+// ===========================
+function smoothScroll(sel){document.querySelector(sel)?.scrollIntoView({behavior:'smooth'})}
+
+// Rain
+(function(){const c=document.getElementById('rain');for(let i=0;i<35;i++){const l=document.createElement('div');l.className='rain-line';l.style.left=Math.random()*100+'%';l.style.height=(Math.random()*60+40)+'px';l.style.animationDuration=(Math.random()*1.5+1)+'s';l.style.animationDelay=(Math.random()*3)+'s';l.style.opacity=Math.random()*0.5+0.2;c.appendChild(l)}})();
+
+// Game rain
+(function(){const c=document.getElementById('game-rain');for(let i=0;i<50;i++){const l=document.createElement('div');l.className='r';l.style.left=Math.random()*100+'%';l.style.height=(Math.random()*80+30)+'px';l.style.animationDuration=(Math.random()*1.5+0.8)+'s';l.style.animationDelay=(Math.random()*3)+'s';l.style.opacity=Math.random()*0.5+0.2;c.appendChild(l)}})();
+
+// Counter
+(function(){const el=document.getElementById('counter-voters');let c=0;const t=12847,s=Math.ceil(t/60);const iv=setInterval(()=>{c+=s;if(c>=t){c=t;clearInterval(iv)}el.textContent=c.toLocaleString()},30);setInterval(()=>{const v=parseInt(el.textContent.replace(/,/g,''))+Math.floor(Math.random()*3);el.textContent=v.toLocaleString()},4000)})();
+
+// ===========================
+// SOUND ENGINE (Web Audio API)
+// ===========================
+let audioCtx=null,soundEnabled=false;
+function initAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume()}
+
+function playTone(freq,dur,type='sine',vol=0.1){
+  if(!soundEnabled||!audioCtx)return;
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type=type;o.frequency.value=freq;g.gain.value=vol;
+  g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+  o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);
+}
+
+function playClick(){playTone(800,0.05,'square',0.04)}
+function playVote(){playTone(600,0.1,'sine',0.06);setTimeout(()=>playTone(900,0.08,'sine',0.04),60)}
+function playReveal(){playTone(200,0.3,'sawtooth',0.05);setTimeout(()=>playTone(400,0.4,'sine',0.06),150);setTimeout(()=>playTone(600,0.5,'sine',0.04),300)}
+function playTick(){playTone(1000,0.02,'square',0.02)}
+function playUrgent(){playTone(440,0.1,'square',0.06);setTimeout(()=>playTone(440,0.1,'square',0.06),150)}
+function playXP(){playTone(523,0.1,'sine',0.05);setTimeout(()=>playTone(659,0.1,'sine',0.05),80);setTimeout(()=>playTone(784,0.15,'sine',0.04),160)}
+function playRare(){playTone(880,0.15,'sine',0.06);setTimeout(()=>playTone(1100,0.2,'sine',0.05),100);setTimeout(()=>playTone(1320,0.3,'sine',0.04),200)}
+
+// Ambient drone
+let droneOsc=null,droneGain=null;
+function startDrone(){
+  if(!soundEnabled||!audioCtx||droneOsc)return;
+  droneOsc=audioCtx.createOscillator();droneGain=audioCtx.createGain();
+  droneOsc.type='sine';droneOsc.frequency.value=55;droneGain.gain.value=0.03;
+  droneOsc.connect(droneGain);droneGain.connect(audioCtx.destination);droneOsc.start();
+}
+function stopDrone(){if(droneOsc){droneOsc.stop();droneOsc=null;droneGain=null}}
+
+function toggleSound(){
+  initAudio();soundEnabled=!soundEnabled;
+  document.getElementById('sound-toggle').innerHTML=soundEnabled?'<span class="ic"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 010 14.14"/><path d="M15.54 8.46a5 5 0 010 7.07"/></svg></span>':'<span class="ic"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg></span>';
+  if(soundEnabled){startDrone();playClick()}else stopDrone();
+}
+
+// ===========================
+// CINEMATIC FX
+// ===========================
+function screenShake(){document.getElementById('game-wrapper').classList.add('screen-shake');setTimeout(()=>document.getElementById('game-wrapper').classList.remove('screen-shake'),400)}
+function glitchFX(){const g=document.getElementById('glitch');g.classList.add('active');setTimeout(()=>g.classList.remove('active'),300)}
+function flashFX(){const f=document.getElementById('flash');f.classList.add('active');setTimeout(()=>f.classList.remove('active'),150)}
+
+// ===========================
+// XP SYSTEM
+// ===========================
+let xp=0,level=1;const XP_PER_LEVEL=100;
+function addXP(amount){
+  xp+=amount;
+  while(xp>=level*XP_PER_LEVEL){xp-=level*XP_PER_LEVEL;level++;playXP()}
+  updateXPDisplay();showXPPopup(amount);
+}
+function updateXPDisplay(){
+  const needed=level*XP_PER_LEVEL;
+  document.getElementById('xp-level').textContent=`LV ${level}`;
+  document.getElementById('xp-fill').style.width=`${(xp/needed)*100}%`;
+  document.getElementById('xp-val').textContent=`${xp} / ${needed} XP`;
+}
+function showXPPopup(amt){
+  const el=document.getElementById('xp-popup');el.textContent=`+${amt} XP`;
+  el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
+}
+
+// ===========================
+// CHAT SYSTEM
+// ===========================
+const CHAT_NAMES=[{n:'CryptoKing',c:'purple'},{n:'DegenApe',c:'green'},{n:'SolanaMaxi',c:'rose'},{n:'WhaleAlert',c:'cyan'},{n:'RUGinspector',c:'amber'},{n:'DiamondHands',c:'purple'},{n:'PaperBoi',c:'rose'},{n:'AlphaLeaker',c:'green'},{n:'MEVbot',c:'cyan'},{n:'NgmiAnon',c:'amber'}];
+const CHAT_MSGS={vote:['going with A, easy','B is the play here','C is based','anyone else feeling A?','B gang where you at','A is gonna win this','lmao C is a trap','diamond hands on B','A for sure, trust','this is hard ngl'],general:['lfg','lets gooo','this story is wild','no way this happens','im so locked in rn','bro what','gm degens','wagmi','who else watching at 3am','the plot twist tho'],urgent:['HURRY UP VOTE','10 seconds!!','vote vote vote','its so close','omg the percentages','ITS TIED','last second switch??','SEND IT']};
+let chatInterval=null;
+
+function addChatMsg(name,color,text){
+  const m=document.getElementById('chat-messages');
+  const d=document.createElement('div');d.className='chat-msg';
+  d.innerHTML=`<span class="name ${color}">${name}:</span><span class="msg-text">${text}</span>`;
+  m.appendChild(d);m.scrollTop=m.scrollHeight;
+  if(m.children.length>50)m.removeChild(m.firstChild);
+}
+
+function startChat(){
+  if(chatInterval)clearInterval(chatInterval);
+  chatInterval=setInterval(()=>{
+    const u=CHAT_NAMES[Math.floor(Math.random()*CHAT_NAMES.length)];
+    const pool=timeLeft<=5?CHAT_MSGS.urgent:Math.random()>.5?CHAT_MSGS.vote:CHAT_MSGS.general;
+    addChatMsg(u.n,u.c,pool[Math.floor(Math.random()*pool.length)]);
+  },1500+Math.random()*2000);
+}
+
+function stopChat(){if(chatInterval){clearInterval(chatInterval);chatInterval=null}}
+
+function sendChat(){
+  const inp=document.getElementById('chat-input');
+  if(!inp.value.trim())return;
+  addChatMsg('You','purple',inp.value.trim());inp.value='';
+}
+
+document.getElementById('chat-input').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
+
+function toggleChat(){
+  const s=document.getElementById('chat-sidebar'),t=document.getElementById('chat-toggle');
+  const isHidden=s.classList.toggle('collapsed');
+  t.style.display=isHidden?'flex':'none';
+}
+
+// ===========================
+// STORY DATA
+// ===========================
+const PORTRAITS={default:{icon:'<span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21v-2a7 7 0 00-7-7h-2a7 7 0 00-7 7v2"/></svg></span>',name:'???'},satoshi:{icon:'<span class="ic"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>',name:'SatoshiWraith'},voss:{icon:'<span class="ic"><svg viewBox="0 0 24 24"><path d="M12 22c-4 0-8-3-8-8 0-3 2-6 4-8l2 3h4l2-3c2 2 4 5 4 8 0 5-4 8-8 8z"/></svg></span>',name:'Elara Voss'},protocol:{icon:'<span class="ic"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>',name:'The Protocol'},mira:{icon:'<span class="ic"><svg viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 002-2V4a2 2 0 00-2-2H8a2 2 0 00-2 2v16a2 2 0 01-2 2zm0 0a2 2 0 01-2-2v-9c0-1.1.9-2 2-2h2"/></svg></span>',name:'Mira Chen'},meridian:{icon:'<span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="8"/><path d="M12 18v4"/><path d="M8 22h8"/><circle cx="9" cy="9" r="1.5" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.5" fill="currentColor" stroke="none"/><path d="M9 14h2"/><path d="M13 14h2"/></svg></span>',name:'Meridian Agent'}};
+
+const STORY={
+  ch1_s1:{chapter:"Block 1 — The Signal",portrait:'satoshi',text:"Your phone buzzes at 3 AM. A message from an anon account: \"SatoshiWraith here. I found something in the $PHANTOM contract. A hidden mint function. They're going to drain $400M in liquidity at dawn. You have 4 hours.\" You check the contract. He's right. The kill switch is buried in line 847.",
+    choices:[
+      {label:"Warn the community on CT",next:"ch1_s2a",consequence:"Your thread goes viral. But now they know you know."},
+      {label:"Front-run the drain — profit first",next:"ch1_s2b",consequence:"Your wallet fills. But you just became complicit."},
+      {label:"Trace SatoshiWraith's identity",next:"ch1_s2c",consequence:"The breadcrumbs lead somewhere unexpected."},
+    ],timer:20},
+  ch1_s2a:{chapter:"Block 2 — The Thread",portrait:'default',text:"Your tweet explodes. 50K impressions in ten minutes. The price tanks 60%. Then a DM: \"You just cost us $400M. We're going to find you.\"",
+    choices:[
+      {label:"Go dark — delete everything",next:"ch2_s1a",consequence:"You nuke your accounts. But the blockchain remembers."},
+      {label:"Double down — investigate $PHANTOM",next:"ch2_s1b",consequence:"You pull the thread. It goes deeper than one token."},
+    ],timer:18},
+  ch1_s2b:{chapter:"Block 2 — The Front-Run",portrait:'default',text:"You dump 200 SOL into a short position. When $PHANTOM collapses, your wallet shows +$180K. In the chaos, a message tags you: \"We saw your transaction. We have the same enemies. Let's talk.\"",
+    choices:[
+      {label:"Meet them — enemy's enemy",next:"ch2_s1c",consequence:"A group called The Protocol reaches out."},
+      {label:"Take the money and vanish",next:"ending_paperhands",consequence:"You cash out. The guilt stays."},
+      {label:"Donate profits to victims",next:"ch2_s1b",consequence:"Redemption has a price.",rare:true,rareCondition:'always'},
+    ],timer:18},
+  ch1_s2c:{chapter:"Block 2 — The Trace",portrait:'voss',text:"SatoshiWraith's wallet traces through three mixers to... Nexus Capital — the biggest crypto VC. Their managing partner, Elara Voss, sits on three protocol boards. This isn't a random leak. It's a power play.",
+    choices:[
+      {label:"Confront Elara directly",next:"ch2_s1d",consequence:"You slide into her DMs. She responds in 30 seconds."},
+      {label:"Dig deeper before acting",next:"ch2_s1b",consequence:"Patience. The chain doesn't lie."},
+    ],timer:18},
+  ch2_s1a:{chapter:"Block 3 — Ghost Protocol",portrait:'meridian',text:"All accounts deleted. New wallet. VPN through three countries. But your old wallet just received 0.001 SOL with a memo: \"We found you. The Meridian Hotel. Room 1847. Come alone or we release your doxx.\"",
+    choices:[
+      {label:"Go to Room 1847",next:"ch3_s1a",consequence:"Trap or truth — one way to find out."},
+      {label:"Leak the threat as insurance",next:"ch3_s1b",consequence:"If you go down, everyone sees who's pulling strings."},
+    ],timer:18},
+  ch2_s1b:{chapter:"Block 3 — The Rabbit Hole",portrait:'default',text:"It's not just $PHANTOM. The same hidden mint in six tokens. All last 90 days. Combined drain: $2.1 billion. This isn't rug-pulling. This is a cartel. The seed wallet traces to: The Meridian Group.",
+    choices:[
+      {label:"Take everything to a journalist",next:"ch3_s1c",consequence:"The story could blow crypto wide open."},
+      {label:"Infiltrate Meridian from inside",next:"ch3_s1a",consequence:"To catch them, become one of them."},
+      {label:"Build a DAO to take them down",next:"ch3_s1d",consequence:"Trustless justice.",rare:true,rareCondition:'always'},
+    ],timer:22},
+  ch2_s1c:{chapter:"Block 3 — The Protocol",portrait:'protocol',text:"Private Discord. Voice only. Five people. \"We've tracked Meridian for eight months. $2B across six chains. We have wallets, contracts, connections. What we don't have is proof tying it to real identities.\" They turn to you. \"Your chain analysis could change that.\"",
+    choices:[
+      {label:"Join The Protocol",next:"ch3_s1d",consequence:"You're in. The hunt begins."},
+      {label:"Work alone",next:"ch3_s1a",consequence:"Solo operators move faster. They also die faster."},
+    ],timer:18},
+  ch2_s1d:{chapter:"Block 3 — Elara Voss",portrait:'voss',text:"Elara: \"I was wondering when someone smart would connect the dots. The Meridian Group is draining the ecosystem. I've been building a case for a year. SatoshiWraith works for me. I needed someone on the outside. That's you.\"",
+    choices:[
+      {label:"Trust her and collaborate",next:"ch3_s1c",consequence:"She shares a folder. The evidence is devastating."},
+      {label:"Investigate her too",next:"ch3_s1b",consequence:"Trust no one. Especially VCs with perfect timing."},
+    ],timer:20},
+  ch3_s1a:{chapter:"Block 4 — The Meridian",portrait:'meridian',text:"Room 1847. A laptop on the table, logged in. The complete Meridian operation — wallets, identities, offshore accounts. A voice from shadows: \"Take the laptop. Publish everything. Or close it and walk away with $5M. Your choice.\"",
+    choices:[
+      {label:"Take the laptop — publish it all",next:"ending_truth",consequence:"The truth hits the chain like a nuclear block."},
+      {label:"Take the $5M",next:"ending_sellout",consequence:"Five million reasons to stay quiet."},
+      {label:"Destroy the laptop and run",next:"ending_paranoid",consequence:"Trust nothing. Destroy everything."},
+    ],timer:20},
+  ch3_s1b:{chapter:"Block 4 — Dead Man's Switch",portrait:'default',text:"You post a cryptographic hash on-chain — if you don't ping it every 24 hours, a full data dump auto-publishes to IPFS. Within an hour, Elara calls. \"You just made yourself either untouchable or the biggest target in crypto.\"",
+    choices:[
+      {label:"Work with Elara to publish",next:"ending_truth",consequence:"Together, you bring down Meridian."},
+      {label:"Go to the SEC",next:"ending_justice",consequence:"The feds move slow. But they move hard."},
+    ],timer:18},
+  ch3_s1c:{chapter:"Block 4 — The Story",portrait:'mira',text:"Journalist Mira Chen stares at the data. \"This is bigger than FTX.\" She pauses. \"But I need you on record. Name and face. Are you willing?\"",
+    choices:[
+      {label:"Go on record — full identity",next:"ending_truth",consequence:"The world needs a face with the truth."},
+      {label:"Stay anonymous",next:"ending_shadow",consequence:"The story runs. Without a face, easier to discredit."},
+    ],timer:18},
+  ch3_s1d:{chapter:"Block 4 — The DAO Vote",portrait:'protocol',text:"The DAO launches. 10,000 members. But Meridian is buying governance tokens to block the vote. It's a race: consensus before the whales take control.",
+    choices:[
+      {label:"Rally the community — WAGMI",next:"ending_community",consequence:"The vote passes by 0.3%."},
+      {label:"Fork the DAO before they take over",next:"ending_truth",consequence:"Hard-fork. Deploy evidence permissionlessly."},
+    ],timer:15},
+
+  ending_truth:{ending:true,type:"good",title:"The Block Heard Round the World",text:"The data hit IPFS, Mirror, and every CT feed simultaneously. Meridian's $2.1B empire collapsed in hours. Three arrests. One industry changed forever.",desc:"The chain doesn't lie, and now it never forgets. Code is law."},
+  ending_justice:{ending:true,type:"good",title:"Compliance Arc",text:"The SEC moved. $1.8B in assets frozen. Eighteen months, but justice caught up to the blockchain.",desc:"You brought receipts to the people with subpoena power."},
+  ending_community:{ending:true,type:"good",title:"Consensus",text:"10,000 wallets. One decision. The evidence published through governance — immutable, unstoppable, decentralized.",desc:"This is what decentralization was always supposed to be."},
+  ending_shadow:{ending:true,type:"neutral",title:"The Unnamed Source",text:"The CoinDesk story ran. But without your name, the narrative fractured. Meridian survived — wounded but alive.",desc:"Truth without a face is just another rumor in crypto."},
+  ending_sellout:{ending:true,type:"bad",title:"Exit Liquidity",text:"$5M hit your wallet. You flew to Lisbon. Three months later, Meridian drained another $800M.",desc:"Everyone has a price. The chain remembers."},
+  ending_paperhands:{ending:true,type:"bad",title:"Paper Hands",text:"You cashed out $180K. The community traced your wallet. Your name leaked three weeks later.",desc:"You chose profit over people. Transparent shame."},
+  ending_paranoid:{ending:true,type:"neutral",title:"Trust No One",text:"You smashed the laptop. No evidence. No story. No target. Meridian continues. So do you.",desc:"Survival is its own victory. But the conspiracy lives on."},
+};
+
+// ===========================
+// TICKER TAPE
+// ===========================
+(function(){
+  const items=[
+    '<span class="tp">CryptoKing_99</span> voted <span class="tg">A</span> on Block 47',
+    '<span class="ta"><span class="ic" style="color:var(--amber)"><svg viewBox="0 0 24 24"><path d="M12 2c-2 4-6 6-6 12a6 6 0 0012 0c0-2-1-3-2-4-1 2-3 2-3 0 0-3 2-5 2-8z" fill="currentColor" stroke="none"/></svg></span> 3-WIN STREAK</span> — DiamondHands',
+    '<span class="tr">$PHANTOM</span> drained — $400M gone',
+    '<span class="tp">AlphaLeaker</span> found a <span class="ta">RARE</span> choice',
+    '<span class="tg">+30 XP</span> — MEVbot_42 won the vote',
+    'Block 48 starting in <span class="tr">12s</span>',
+    '<span class="tp">PepeMaxi</span> leveled up to <span class="ta">LV 8</span>',
+    'Season 1 — <span class="tg">12,847 active voters</span>',
+    '<span class="tr">SPLIT VOTE</span> — Block 45 decided by 2%',
+    '<span class="tp">WhaleAlert</span> voted <span class="tg">B</span> on Block 46',
+    'New ending discovered: <span class="ta">Trust No One</span>',
+    '<span class="tg">Consensus</span> ending reached 18% of plays',
+  ];
+  const track=document.getElementById('ticker-track');
+  const all=[...items,...items];
+  track.innerHTML=all.map(t=>`<span>${t}</span>`).join('');
+})();
+
+// ===========================
+// INTERACTIVE DEMO
+// ===========================
+let demoVotes=[187,142,83],demoTotal=412,demoSelected=-1,demoTimer=30,demoTimerInterval=null,demoResolved=false;
+
+function initDemo(){
+  demoVotes=[187,142,83];demoTotal=412;demoSelected=-1;demoTimer=30;demoResolved=false;
+  updateDemoDisplay();
+  document.querySelectorAll('.demo-choice').forEach(el=>{el.classList.remove('demo-selected','demo-locked','demo-winner')});
+  document.getElementById('demo-result').classList.remove('visible');
+  document.getElementById('demo-result').textContent='';
+
+  if(demoTimerInterval)clearInterval(demoTimerInterval);
+  // Start when in view
+  const obs=new IntersectionObserver((entries)=>{
+    if(entries[0].isIntersecting&&!demoResolved){startDemoTimer();obs.disconnect()}
+  },{threshold:0.5});
+  obs.observe(document.querySelector('.demo-active'));
+}
+
+function startDemoTimer(){
+  demoTimerInterval=setInterval(()=>{
+    if(demoResolved)return;
+    demoTimer--;
+    // Simulate other voters
+    const idx=Math.floor(Math.random()*3);
+    demoVotes[idx]+=Math.floor(Math.random()*5)+1;
+    demoTotal+=Math.floor(Math.random()*5)+1;
+    updateDemoDisplay();
+    if(demoTimer<=0){clearInterval(demoTimerInterval);resolveDemo()}
+  },1000);
+}
+
+function demoVote(idx){
+  if(demoResolved)return;
+  if(demoSelected>=0)document.querySelectorAll('.demo-choice')[demoSelected].classList.remove('demo-selected');
+  demoSelected=idx;
+  document.querySelectorAll('.demo-choice')[idx].classList.add('demo-selected');
+  demoVotes[idx]+=Math.floor(Math.random()*20)+10;
+  demoTotal+=Math.floor(Math.random()*10)+5;
+  updateDemoDisplay();
+}
+
+function updateDemoDisplay(){
+  const t=demoVotes.reduce((a,b)=>a+b,0);
+  demoVotes.forEach((v,i)=>{
+    const p=Math.round((v/t)*100);
+    document.getElementById(`demo-pct-${i}`).textContent=`${p}%`;
+    document.getElementById(`demo-bar-${i}`).style.width=`${p}%`;
+  });
+  const m=Math.floor(demoTimer/60),s=demoTimer%60;
+  document.getElementById('demo-timer').textContent=`${m}:${s.toString().padStart(2,'0')}`;
+  document.getElementById('demo-timer-fill').style.width=`${(demoTimer/30)*100}%`;
+  if(demoTimer<=5){document.getElementById('demo-timer').style.color='var(--red)';document.getElementById('demo-timer-fill').style.background='linear-gradient(90deg,var(--red),var(--amber))'}
+  document.getElementById('demo-voters').textContent=demoTotal.toLocaleString();
+}
+
+function resolveDemo(){
+  demoResolved=true;
+  const wi=demoVotes.indexOf(Math.max(...demoVotes));
+  document.querySelectorAll('.demo-choice').forEach((el,i)=>{
+    el.classList.add('demo-locked');
+    if(i===wi)el.classList.add('demo-winner');
+  });
+  const outcomes=['The community aped in. $PHANTOM mooned 400% before the rug. Pure chaos.','Smart move. The contract had a hidden drain. You saved your SOL.','The warning spread. Liquidity pulled before the drain. Community saved.'];
+  const r=document.getElementById('demo-result');
+  r.textContent=outcomes[wi];r.classList.add('visible');
+}
+
+setTimeout(initDemo,1000);
+
+// ===========================
+// FAQ
+// ===========================
+function toggleFaq(el){
+  const wasOpen=el.classList.contains('open');
+  document.querySelectorAll('.faq-item').forEach(f=>f.classList.remove('open'));
+  if(!wasOpen)el.classList.add('open');
+}
+
+// ===========================
+// SCROLL ANIMATIONS
+// ===========================
+(function(){
+  const obs=new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{if(e.isIntersecting){e.target.style.opacity='1';e.target.style.transform='translateY(0)'}});
+  },{threshold:0.1});
+  document.querySelectorAll('.step-card,.feature-item,.lb-row,.ending-card,.faq-item').forEach(el=>{
+    el.style.opacity='0';el.style.transform='translateY(20px)';el.style.transition='opacity 0.5s, transform 0.5s';
+    obs.observe(el);
+  });
+})();
+
+// ===========================
+// GAME ENGINE
+// ===========================
+let currentScene,selectedChoice,timerInterval,timeLeft,totalTime=0,scenesPlayed=0,totalVotes=0,fakeVoters,fakeVotes,gameStartTime,typingTimeout,voteInterval;
+let voteHistory=[],pathHistory=[];
+
+function launchGame(){
+  const f=document.getElementById('fade');f.classList.add('active');
+  setTimeout(()=>{document.getElementById('landing').style.display='none';document.getElementById('game-wrapper').classList.add('active');document.body.classList.add('game-active');startGame();setTimeout(()=>f.classList.remove('active'),200)},700);
+}
+
+function backToLanding(){
+  const f=document.getElementById('fade');f.classList.add('active');stopDrone();stopChat();
+  setTimeout(()=>{document.getElementById('game-wrapper').classList.remove('active');document.getElementById('landing').style.display='';document.getElementById('ending-screen').classList.remove('active');document.getElementById('game-screen').classList.add('active');document.body.classList.remove('game-active');window.scrollTo(0,0);setTimeout(()=>f.classList.remove('active'),200)},700);
+}
+
+function restartGame(){
+  document.getElementById('ending-screen').classList.remove('active');
+  document.getElementById('game-screen').classList.add('active');
+  startGame();
+}
+
+function startGame(){
+  gameStartTime=Date.now();scenesPlayed=0;totalVotes=0;totalTime=0;xp=0;level=1;
+  voteHistory=[];pathHistory=[];updateXPDisplay();
+  document.getElementById('chat-messages').innerHTML='';startChat();
+  if(soundEnabled)startDrone();loadScene('ch1_s1');
+}
+
+function loadScene(id){
+  const s=STORY[id];if(!s)return;
+  currentScene=id;selectedChoice=null;scenesPlayed++;pathHistory.push(id);
+
+  if(s.ending){showEnding(s);return}
+
+  // Portrait
+  const p=PORTRAITS[s.portrait||'default'];
+  document.getElementById('portrait-icon').innerHTML=p.icon;
+  document.getElementById('portrait-name').textContent=p.name;
+  document.getElementById('portrait-area').classList.remove('visible');
+  setTimeout(()=>document.getElementById('portrait-area').classList.add('visible'),300);
+
+  document.getElementById('chapter-label').textContent=s.chapter;
+  document.getElementById('scene-text').innerHTML='';
+  document.getElementById('timer-section').classList.remove('visible');
+  const ca=document.getElementById('choices-area');ca.classList.remove('visible');ca.innerHTML='';
+  document.getElementById('voter-count').textContent='';
+  document.getElementById('result-overlay').classList.remove('active');
+
+  fakeVoters=Math.floor(Math.random()*800)+400;
+  fakeVotes=s.choices.map(()=>0);
+
+  glitchFX();
+  typeText(s.text,()=>setTimeout(()=>showChoices(s),400));
+}
+
+function typeText(text,cb){
+  const el=document.getElementById('scene-text');el.innerHTML='<span class="cursor"></span>';
+  let i=0;
+  function t(){if(i<text.length){el.innerHTML=text.substring(0,i+1)+'<span class="cursor"></span>';i++;typingTimeout=setTimeout(t,18)}else{el.innerHTML=text;if(cb)cb()}}
+  el.onclick=()=>{if(i<text.length){clearTimeout(typingTimeout);el.innerHTML=text;el.onclick=null;if(cb)cb()}};t();
+}
+
+function showChoices(scene){
+  const area=document.getElementById('choices-area'),keys=['A','B','C','D'];
+  scene.choices.forEach((c,i)=>{
+    const b=document.createElement('div');
+    b.className='choice-btn'+(c.rare?' rare':'');
+    b.innerHTML=`<div class="choice-key">${keys[i]}</div><span class="choice-label">${c.label}</span><span class="choice-pct" id="pct-${i}"></span><div class="choice-bar-fill" id="bar-${i}"></div>`;
+    b.onclick=()=>selectChoice(i);
+    if(c.rare)setTimeout(()=>playRare(),200);
+    area.appendChild(b);
+  });
+  area.classList.add('visible');
+  setTimeout(()=>{document.getElementById('timer-section').classList.add('visible');startTimer(scene.timer);startFakeVoting(scene.choices.length)},300);
+}
+
+function selectChoice(idx){
+  if(selectedChoice!==null)document.querySelectorAll('.choice-btn')[selectedChoice]?.classList.remove('selected');
+  selectedChoice=idx;document.querySelectorAll('.choice-btn')[idx]?.classList.add('selected');
+  totalVotes++;playVote();
+  fakeVotes[idx]+=Math.floor(Math.random()*30)+20;updateVoteDisplay();
+}
+
+function startFakeVoting(n){
+  let rem=fakeVoters;const w=Array.from({length:n},()=>Math.random()),t=w.reduce((a,b)=>a+b,0);
+  fakeVotes=w.map(x=>Math.floor((x/t)*rem));fakeVotes[0]+=rem-fakeVotes.reduce((a,b)=>a+b,0);
+  updateVoteDisplay();if(voteInterval)clearInterval(voteInterval);
+  voteInterval=setInterval(()=>{
+    if(!document.getElementById('timer-section').classList.contains('visible')){clearInterval(voteInterval);return}
+    fakeVotes[Math.floor(Math.random()*n)]+=Math.floor(Math.random()*8)+1;
+    fakeVoters+=Math.floor(Math.random()*5)+1;updateVoteDisplay();
+  },800);
+}
+
+function updateVoteDisplay(){
+  const t=fakeVotes.reduce((a,b)=>a+b,0);
+  fakeVotes.forEach((v,i)=>{const p=Math.round((v/t)*100);const pe=document.getElementById(`pct-${i}`),be=document.getElementById(`bar-${i}`);if(pe){pe.textContent=`${p}%`;pe.classList.add('visible')}if(be)be.style.width=`${p}%`});
+  document.getElementById('voter-count').innerHTML=`<span>${fakeVoters.toLocaleString()}</span> voters this block`;
+  document.getElementById('voter-display').textContent=`${fakeVoters.toLocaleString()} voting`;
+}
+
+function startTimer(s){
+  timeLeft=s;totalTime+=s;updateTimerDisplay();
+  if(timerInterval)clearInterval(timerInterval);
+  timerInterval=setInterval(()=>{timeLeft--;updateTimerDisplay();
+    if(timeLeft<=5){playUrgent()}else{playTick()}
+    if(timeLeft<=0){clearInterval(timerInterval);resolveVote()}
+  },1000);
+}
+
+function updateTimerDisplay(){
+  const scene=STORY[currentScene],total=scene.timer;
+  const m=Math.floor(timeLeft/60),s=timeLeft%60;
+  const tv=document.getElementById('timer-value'),tf=document.getElementById('timer-fill');
+  tv.textContent=`${m}:${s.toString().padStart(2,'0')}`;tf.style.width=`${(timeLeft/total)*100}%`;
+  tv.classList.toggle('urgent',timeLeft<=5);tf.classList.toggle('urgent',timeLeft<=5);
+}
+
+function resolveVote(){
+  const scene=STORY[currentScene];let wi;
+  if(selectedChoice===null)wi=fakeVotes.indexOf(Math.max(...fakeVotes));
+  else wi=Math.random()<0.6?selectedChoice:fakeVotes.indexOf(Math.max(...fakeVotes));
+  const mx=Math.max(...fakeVotes.filter((_,i)=>i!==wi));
+  if(fakeVotes[wi]<=mx)fakeVotes[wi]=mx+Math.floor(Math.random()*40)+10;
+  const t=fakeVotes.reduce((a,b)=>a+b,0),wp=Math.round((fakeVotes[wi]/t)*100);
+
+  // FX
+  screenShake();flashFX();playReveal();stopChat();
+
+  // XP
+  const won=selectedChoice===wi;
+  addXP(won?30:10);
+
+  // Track
+  voteHistory.push({scene:scene.chapter,choice:scene.choices[wi].label,won,pct:wp});
+
+  document.querySelectorAll('.choice-btn').forEach((b,i)=>{b.classList.add('locked');b.classList.add(i===wi?'winner':'loser')});
+  updateVoteDisplay();
+
+  setTimeout(()=>{
+    const w=scene.choices[wi];
+    document.getElementById('result-text').textContent=w.label;
+    document.getElementById('result-pct').textContent=`${wp}%`;
+    document.getElementById('result-consequence').textContent=w.consequence;
+    document.getElementById('continue-btn').onclick=()=>{
+      const f=document.getElementById('fade');f.classList.add('active');
+      setTimeout(()=>{document.getElementById('result-overlay').classList.remove('active');startChat();loadScene(w.next);setTimeout(()=>f.classList.remove('active'),200)},600);
+    };
+    document.getElementById('result-overlay').classList.add('active');
+  },1500);
+}
+
+function showEnding(scene){
+  stopChat();stopDrone();
+  const elapsed=Math.round((Date.now()-gameStartTime)/1000);
+  const wins=voteHistory.filter(v=>v.won).length;
+
+  setTimeout(()=>{
+    document.getElementById('ending-type').textContent=`Ending: ${scene.type}`;
+    document.getElementById('ending-type').className=`ending-type ${scene.type}`;
+    document.getElementById('ending-title').textContent=scene.title;
+    document.getElementById('ending-desc').textContent=scene.desc;
+
+    // Stats grid
+    const sg=document.getElementById('stats-grid');
+    sg.innerHTML=`
+      <div class="stat-box"><div class="sv">${scenesPlayed-1}</div><div class="sl">Scenes</div></div>
+      <div class="stat-box"><div class="sv">${totalVotes}</div><div class="sl">Votes</div></div>
+      <div class="stat-box"><div class="sv">${elapsed}s</div><div class="sl">Time</div></div>
+      <div class="stat-box"><div class="sv">LV ${level}</div><div class="sl">Level</div></div>
+      <div class="stat-box"><div class="sv">${wins}/${voteHistory.length}</div><div class="sl">Wins</div></div>
+      <div class="stat-box"><div class="sv">${voteHistory.length?Math.round((wins/voteHistory.length)*100):0}%</div><div class="sl">Win Rate</div></div>
+      <div class="stat-box"><div class="sv">${xp}</div><div class="sl">XP</div></div>
+      <div class="stat-box"><div class="sv">${pathHistory.length}</div><div class="sl">Nodes</div></div>
+    `;
+
+    // Vote history
+    const vh=document.getElementById('vote-history');
+    vh.innerHTML='<h3>Vote History</h3>'+voteHistory.map(v=>`<div class="vh-item"><span class="vh-ch">${v.scene.split('—')[0].trim()}</span><span class="vh-choice">${v.choice}</span><span class="vh-badge ${v.won?'won':'lost'}">${v.won?'WON '+v.pct+'%':'LOST'}</span></div>`).join('');
+
+    // Story map
+    const sm=document.getElementById('story-map');
+    const isGood=scene.type==='good',isBad=scene.type==='bad';
+    sm.innerHTML='<h3>Your Path</h3><div class="map-path">'+pathHistory.map((p,i)=>{
+      const isEnd=i===pathHistory.length-1;
+      const endClass=isEnd?(isBad?' ending bad':isGood?' ending':' ending neutral'):' visited';
+      return `<div class="map-node${endClass}">${i+1}</div>${i<pathHistory.length-1?'<div class="map-edge visited"></div>':''}`;
+    }).join('')+'</div>';
+
+    glitchFX();
+    document.getElementById('game-screen').classList.remove('active');
+    document.getElementById('ending-screen').classList.add('active');
+  },300);
+}
+</script>
+</body>
+</html>
